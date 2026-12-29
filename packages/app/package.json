@@ -43,7 +43,7 @@
     "react-dropzone": "^14.2.3",
     "react-icons": "^4.11.0",
     "slugify": "^1.6.6",
-    "viem": "^2.7.15",
+    "viem": "^2.35.0",
     "wagmi": "^2.5.7"
   },
   "devDependencies": {

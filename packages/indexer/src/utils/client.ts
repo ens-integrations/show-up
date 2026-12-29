@@ -2,8 +2,17 @@ import { Chain, createPublicClient, http } from "viem";
 import { normalize } from "viem/ens";
 import { baseSepolia, sepolia, optimism, mainnet, base } from "viem/chains";
 import { TruncateMiddle } from "./mapping";
-import { addEnsContracts, ensPublicActions } from "@ensdomains/ensjs";
-import { getName } from "@ensdomains/ensjs/public";
+
+const ENS_TEXT_KEYS = [
+  "description",
+  "url",
+  "avatar",
+  "email",
+  "com.twitter",
+  "com.github",
+  "com.discord",
+  "com.telegram",
+];
 
 export function GetClient(chainId: number) {
   let chain: Chain = optimism;
@@ -20,61 +29,43 @@ export function GetClient(chainId: number) {
 
 export async function GetEnsProfile(address: string) {
   const client = createPublicClient({
-    chain: addEnsContracts(mainnet),
-    transport: http(),
-  }).extend(ensPublicActions);
+    chain: mainnet,
+    // batch the record reads below into one request, to stay within the RPC rate limit
+    transport: http("https://cloudflare-eth.com", { batch: true }),
+  });
 
   let name = TruncateMiddle(address);
   try {
     // console.log("Get ENS Name", address);
-    const nameResult = await getName(client, {
+    const ensName = await client.getEnsName({
       address: address as any,
     });
 
-    if (nameResult) {
-      name = nameResult.name;
+    if (ensName) {
+      name = ensName;
       // console.log("Get records for", name);
-      const ensAvatar = await client.getEnsAvatar({
-        name: normalize(name),
-      });
-      const records = await client.getRecords({
-        name: nameResult.name,
-        coins: ["ETH"],
-        texts: [
-          "name",
-          "description",
-          "url",
-          "location",
-          "avatar",
-          "email",
-          "com.twitter",
-          "com.github",
-          "com.discord",
-          "com.telegram",
-        ],
-      });
+      const normalizedName = normalize(name);
+      const [ensAvatar, ...records] = await Promise.all([
+        client.getEnsAvatar({ name: normalizedName }),
+        ...ENS_TEXT_KEYS.map((key) =>
+          client.getEnsText({ name: normalizedName, key })
+        ),
+      ]);
 
       // Parse records
-      const description =
-        records.texts.find((r) => r.key === "description")?.value ?? null;
-      const url = records.texts.find((r) => r.key === "url")?.value ?? null;
-      const avatar =
-        records.texts.find((r) => r.key === "avatar")?.value ?? null;
-      const email = records.texts.find((r) => r.key === "email")?.value ?? null;
-      const twitter =
-        records.texts
-          .find((r) => r.key === "com.twitter")
-          ?.value?.replace("https://twitter.com/", "") ?? null;
-      const github =
-        records.texts
-          .find((r) => r.key === "com.github")
-          ?.value?.replace("https://github.com/", "") ?? null;
-      const discord =
-        records.texts.find((r) => r.key === "com.discord")?.value ?? null;
-      const telegram =
-        records.texts
-          .find((r) => r.key === "com.telegram")
-          ?.value?.replace("https://t.me/", "") ?? null;
+      const [
+        description,
+        url,
+        avatar,
+        email,
+        twitterValue,
+        githubValue,
+        discord,
+        telegramValue,
+      ] = records;
+      const twitter = twitterValue?.replace("https://twitter.com/", "") ?? null;
+      const github = githubValue?.replace("https://github.com/", "") ?? null;
+      const telegram = telegramValue?.replace("https://t.me/", "") ?? null;
 
       // Parse records
       return {

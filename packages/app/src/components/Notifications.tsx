@@ -48,7 +48,7 @@ export function Notifications() {
                   {i.from && (
                     <>
                       <span> · </span>
-                      <span className='text-accent'>{i.from.endsWith('.eth') ? i.from : TruncateMiddle(i.from)}</span>
+                      <span className='text-accent'>{i.from.includes('.') ? i.from : TruncateMiddle(i.from)}</span>
                     </>
                   )}
                 </span>
